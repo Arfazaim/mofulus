@@ -6,8 +6,8 @@ class AppTypography {
   const AppTypography._();
 
   static TextTheme createTextTheme(BuildContext context, ColorScheme colors) {
-    // Afacad Flux for Display and Headline
-    final displayStyle = GoogleFonts.afacadFlux(
+    // google_fonts does not have afacadFlux yet, using afacad as fallback
+    final displayStyle = GoogleFonts.afacad(
       color: colors.onSurface,
       fontFeatures: const [FontFeature.tabularFigures()],
     );

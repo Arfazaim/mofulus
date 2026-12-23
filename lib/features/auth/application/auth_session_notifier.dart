@@ -131,6 +131,10 @@ class AuthSessionNotifier extends Notifier<AuthSessionState> {
     state = AuthSessionState.authenticated(result.user);
   }
 
+  void updateUser(UserModel user) {
+    state = AuthSessionState.authenticated(user);
+  }
+
   void _handleForcedLogout() {
     state = const AuthSessionState.unauthenticated();
   }

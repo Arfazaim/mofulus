@@ -28,7 +28,7 @@ class DashboardScreen extends ConsumerWidget {
   final VoidCallback onOpenHistory;
   final VoidCallback onOpenAccounts;
 
-  void _openQuickActions(BuildContext context) {
+  void _openQuickActions(BuildContext context, WidgetRef ref) {
     showModalBottomSheet<void>(
       context: context,
       builder: (sheetCtx) {
@@ -116,7 +116,7 @@ class DashboardScreen extends ConsumerWidget {
       ),
       floatingActionButton: NeoButton(
         isFullWidth: false,
-        onPressed: () => _openQuickActions(context),
+        onPressed: () => _openQuickActions(context, ref),
         child: const Row(
           mainAxisSize: MainAxisSize.min,
           children: [
@@ -138,7 +138,7 @@ class DashboardScreen extends ConsumerWidget {
           padding: const EdgeInsets.fromLTRB(16, 12, 16, 96),
           children: [
             NeoCard(
-              color: theme.colorScheme.primaryContainer,
+              backgroundColor: theme.colorScheme.primaryContainer,
               child: Padding(
                 padding: const EdgeInsets.all(20),
                 child: Column(
@@ -323,7 +323,6 @@ class DashboardScreen extends ConsumerWidget {
               ],
             ),
             NeoCard(
-              clipBehavior: Clip.antiAlias,
               child: recentAsync.when(
                 loading: () => const Padding(
                   padding: EdgeInsets.all(24),
