@@ -1,0 +1,1958 @@
+openapi: 3.0.3
+info:
+  title: BeDuwit API
+  description: Personal money-tracking & receipt scanner backend API.
+  version: 0.8.0
+  license:
+    name: Proprietary
+    url: https://beduwit.id/license
+servers:
+  - url: https://api.beduwit.id
+    description: Production API server
+paths:
+  /healthz:
+    get:
+      summary: Liveness probe
+      operationId: getHealthz
+      security: []
+      tags:
+        - System
+      responses:
+        "200":
+          description: Process is alive
+          headers:
+            X-Request-ID:
+              $ref: "#/components/headers/XRequestID"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/StatusEnvelope"
+              example:
+                data:
+                  status: ok
+        "429":
+          $ref: "#/components/responses/RateLimitedError"
+  /readyz:
+    get:
+      summary: Readiness probe
+      operationId: getReadyz
+      security: []
+      tags:
+        - System
+      responses:
+        "200":
+          description: Backing services (PostgreSQL) are reachable
+          headers:
+            X-Request-ID:
+              $ref: "#/components/headers/XRequestID"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/StatusEnvelope"
+              example:
+                data:
+                  status: ready
+        "429":
+          $ref: "#/components/responses/RateLimitedError"
+        "503":
+          description: Backing services are unavailable
+          headers:
+            X-Request-ID:
+              $ref: "#/components/headers/XRequestID"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+              example:
+                error:
+                  code: INTERNAL
+                  message: Service not ready
+  /api/v1/auth/register:
+    post:
+      summary: Register a new user account
+      operationId: registerUser
+      security: []
+      tags:
+        - Auth
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/RegisterRequest"
+      responses:
+        "201":
+          description: User created and initial token pair issued
+          headers:
+            X-Request-ID:
+              $ref: "#/components/headers/XRequestID"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AuthEnvelope"
+        "400":
+          $ref: "#/components/responses/ValidationError"
+        "409":
+          $ref: "#/components/responses/ConflictError"
+        "429":
+          $ref: "#/components/responses/RateLimitedError"
+  /api/v1/auth/login:
+    post:
+      summary: Authenticate user and issue access and refresh tokens
+      operationId: loginUser
+      security: []
+      tags:
+        - Auth
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/LoginRequest"
+      responses:
+        "200":
+          description: Authenticated successfully
+          headers:
+            X-Request-ID:
+              $ref: "#/components/headers/XRequestID"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AuthEnvelope"
+        "400":
+          $ref: "#/components/responses/ValidationError"
+        "401":
+          $ref: "#/components/responses/UnauthenticatedError"
+        "429":
+          $ref: "#/components/responses/RateLimitedError"
+  /api/v1/auth/refresh:
+    post:
+      summary: Rotate an opaque refresh token and issue a fresh token pair
+      operationId: refreshTokens
+      security: []
+      tags:
+        - Auth
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/RefreshRequest"
+      responses:
+        "200":
+          description: Token pair rotated
+          headers:
+            X-Request-ID:
+              $ref: "#/components/headers/XRequestID"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TokenPairEnvelope"
+        "400":
+          $ref: "#/components/responses/ValidationError"
+        "401":
+          $ref: "#/components/responses/UnauthenticatedError"
+        "429":
+          $ref: "#/components/responses/RateLimitedError"
+  /api/v1/auth/logout:
+    post:
+      summary: Revoke refresh token rotation family (or all user sessions if omitted)
+      operationId: logoutUser
+      security:
+        - BearerAuth: []
+      tags:
+        - Auth
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/LogoutRequest"
+      responses:
+        "200":
+          description: Refresh token family revoked
+          headers:
+            X-Request-ID:
+              $ref: "#/components/headers/XRequestID"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/StatusEnvelope"
+              example:
+                data:
+                  status: logged_out
+        "400":
+          $ref: "#/components/responses/ValidationError"
+        "401":
+          $ref: "#/components/responses/UnauthenticatedError"
+        "429":
+          $ref: "#/components/responses/RateLimitedError"
+  /api/v1/me:
+    get:
+      summary: Get current authenticated user profile
+      operationId: getCurrentUser
+      security:
+        - BearerAuth: []
+      tags:
+        - Users
+      responses:
+        "200":
+          description: Current user profile
+          headers:
+            X-Request-ID:
+              $ref: "#/components/headers/XRequestID"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/UserEnvelope"
+        "401":
+          $ref: "#/components/responses/UnauthenticatedError"
+        "404":
+          $ref: "#/components/responses/NotFoundError"
+    patch:
+      summary: Update current authenticated user profile
+      operationId: updateCurrentUser
+      security:
+        - BearerAuth: []
+      tags:
+        - Users
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateProfileRequest"
+      responses:
+        "200":
+          description: Updated user profile
+          headers:
+            X-Request-ID:
+              $ref: "#/components/headers/XRequestID"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/UserEnvelope"
+        "400":
+          $ref: "#/components/responses/ValidationError"
+        "401":
+          $ref: "#/components/responses/UnauthenticatedError"
+        "404":
+          $ref: "#/components/responses/NotFoundError"
+    delete:
+      summary: Permanently delete the authenticated user account and all associated data (UU PDP erasure)
+      operationId: deleteCurrentUser
+      security:
+        - BearerAuth: []
+      tags:
+        - Users
+      responses:
+        "200":
+          description: User account and associated records deleted
+          headers:
+            X-Request-ID:
+              $ref: "#/components/headers/XRequestID"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/StatusEnvelope"
+              example:
+                data:
+                  status: deleted
+        "401":
+          $ref: "#/components/responses/UnauthenticatedError"
+        "404":
+          $ref: "#/components/responses/NotFoundError"
+  /api/v1/me/password:
+    post:
+      summary: Change current user password and revoke existing refresh sessions
+      operationId: changeCurrentUserPassword
+      security:
+        - BearerAuth: []
+      tags:
+        - Users
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ChangePasswordRequest"
+      responses:
+        "200":
+          description: Password updated and active refresh token families revoked
+          headers:
+            X-Request-ID:
+              $ref: "#/components/headers/XRequestID"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/StatusEnvelope"
+              example:
+                data:
+                  status: password_updated
+        "400":
+          $ref: "#/components/responses/ValidationError"
+        "401":
+          $ref: "#/components/responses/UnauthenticatedError"
+        "404":
+          $ref: "#/components/responses/NotFoundError"
+  /api/v1/accounts:
+    get:
+      summary: List user financial accounts
+      operationId: listAccounts
+      security:
+        - BearerAuth: []
+      tags:
+        - Accounts
+      parameters:
+        - name: include_archived
+          in: query
+          required: false
+          schema:
+            type: boolean
+            default: false
+      responses:
+        "200":
+          description: List of user accounts
+          headers:
+            X-Request-ID:
+              $ref: "#/components/headers/XRequestID"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AccountListEnvelope"
+        "400":
+          $ref: "#/components/responses/ValidationError"
+        "401":
+          $ref: "#/components/responses/UnauthenticatedError"
+    post:
+      summary: Create a new financial account
+      operationId: createAccount
+      security:
+        - BearerAuth: []
+      tags:
+        - Accounts
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateAccountRequest"
+      responses:
+        "201":
+          description: Account created
+          headers:
+            X-Request-ID:
+              $ref: "#/components/headers/XRequestID"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AccountEnvelope"
+        "400":
+          $ref: "#/components/responses/ValidationError"
+        "401":
+          $ref: "#/components/responses/UnauthenticatedError"
+        "409":
+          $ref: "#/components/responses/ConflictError"
+  /api/v1/accounts/{id}:
+    parameters:
+      - $ref: "#/components/parameters/ResourceID"
+    get:
+      summary: Read a single financial account by ID
+      operationId: getAccount
+      security:
+        - BearerAuth: []
+      tags:
+        - Accounts
+      responses:
+        "200":
+          description: Account details
+          headers:
+            X-Request-ID:
+              $ref: "#/components/headers/XRequestID"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AccountEnvelope"
+        "400":
+          $ref: "#/components/responses/ValidationError"
+        "401":
+          $ref: "#/components/responses/UnauthenticatedError"
+        "404":
+          $ref: "#/components/responses/NotFoundError"
+    patch:
+      summary: Update mutable fields of an account
+      operationId: updateAccount
+      security:
+        - BearerAuth: []
+      tags:
+        - Accounts
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateAccountRequest"
+      responses:
+        "200":
+          description: Updated account
+          headers:
+            X-Request-ID:
+              $ref: "#/components/headers/XRequestID"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AccountEnvelope"
+        "400":
+          $ref: "#/components/responses/ValidationError"
+        "401":
+          $ref: "#/components/responses/UnauthenticatedError"
+        "404":
+          $ref: "#/components/responses/NotFoundError"
+        "409":
+          $ref: "#/components/responses/ConflictError"
+    delete:
+      summary: Archive an account
+      operationId: archiveAccount
+      security:
+        - BearerAuth: []
+      tags:
+        - Accounts
+      responses:
+        "200":
+          description: Archived account
+          headers:
+            X-Request-ID:
+              $ref: "#/components/headers/XRequestID"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AccountEnvelope"
+        "400":
+          $ref: "#/components/responses/ValidationError"
+        "401":
+          $ref: "#/components/responses/UnauthenticatedError"
+        "404":
+          $ref: "#/components/responses/NotFoundError"
+  /api/v1/accounts/{id}/adjust-balance:
+    parameters:
+      - $ref: "#/components/parameters/ResourceID"
+    post:
+      summary: Adjust account balance to match real balance by recording an atomic adjustment transaction
+      operationId: adjustAccountBalance
+      security:
+        - BearerAuth: []
+      tags:
+        - Accounts
+      parameters:
+        - $ref: "#/components/parameters/IdempotencyKey"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AdjustBalanceRequest"
+      responses:
+        "200":
+          description: Idempotent replay of an already-recorded balance adjustment
+          headers:
+            X-Request-ID:
+              $ref: "#/components/headers/XRequestID"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TransactionEnvelope"
+        "201":
+          description: Adjustment transaction created and account balance updated
+          headers:
+            X-Request-ID:
+              $ref: "#/components/headers/XRequestID"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TransactionEnvelope"
+        "400":
+          $ref: "#/components/responses/ValidationError"
+        "401":
+          $ref: "#/components/responses/UnauthenticatedError"
+        "404":
+          $ref: "#/components/responses/NotFoundError"
+        "409":
+          $ref: "#/components/responses/ConflictError"
+  /api/v1/categories:
+    get:
+      summary: List system default and user-owned categories
+      operationId: listCategories
+      security:
+        - BearerAuth: []
+      tags:
+        - Categories
+      parameters:
+        - name: type
+          in: query
+          required: false
+          schema:
+            $ref: "#/components/schemas/CategoryType"
+      responses:
+        "200":
+          description: List of categories
+          headers:
+            X-Request-ID:
+              $ref: "#/components/headers/XRequestID"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CategoryListEnvelope"
+        "400":
+          $ref: "#/components/responses/ValidationError"
+        "401":
+          $ref: "#/components/responses/UnauthenticatedError"
+    post:
+      summary: Create a user-owned category
+      operationId: createCategory
+      security:
+        - BearerAuth: []
+      tags:
+        - Categories
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateCategoryRequest"
+      responses:
+        "201":
+          description: Category created
+          headers:
+            X-Request-ID:
+              $ref: "#/components/headers/XRequestID"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CategoryEnvelope"
+        "400":
+          $ref: "#/components/responses/ValidationError"
+        "401":
+          $ref: "#/components/responses/UnauthenticatedError"
+        "409":
+          $ref: "#/components/responses/ConflictError"
+  /api/v1/categories/{id}:
+    parameters:
+      - $ref: "#/components/parameters/ResourceID"
+    patch:
+      summary: Update a user-owned category
+      operationId: updateCategory
+      security:
+        - BearerAuth: []
+      tags:
+        - Categories
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateCategoryRequest"
+      responses:
+        "200":
+          description: Category updated
+          headers:
+            X-Request-ID:
+              $ref: "#/components/headers/XRequestID"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CategoryEnvelope"
+        "400":
+          $ref: "#/components/responses/ValidationError"
+        "401":
+          $ref: "#/components/responses/UnauthenticatedError"
+        "403":
+          $ref: "#/components/responses/ForbiddenError"
+        "404":
+          $ref: "#/components/responses/NotFoundError"
+        "409":
+          $ref: "#/components/responses/ConflictError"
+    delete:
+      summary: Delete a user-owned category
+      operationId: deleteCategory
+      security:
+        - BearerAuth: []
+      tags:
+        - Categories
+      responses:
+        "200":
+          description: Category deleted
+          headers:
+            X-Request-ID:
+              $ref: "#/components/headers/XRequestID"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/StatusEnvelope"
+              example:
+                data:
+                  status: deleted
+        "400":
+          $ref: "#/components/responses/ValidationError"
+        "401":
+          $ref: "#/components/responses/UnauthenticatedError"
+        "403":
+          $ref: "#/components/responses/ForbiddenError"
+        "404":
+          $ref: "#/components/responses/NotFoundError"
+        "409":
+          $ref: "#/components/responses/ConflictError"
+  /api/v1/transactions:
+    get:
+      summary: List user transactions with cursor pagination and filters
+      operationId: listTransactions
+      security:
+        - BearerAuth: []
+      tags:
+        - Transactions
+      parameters:
+        - name: limit
+          in: query
+          required: false
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+            default: 50
+        - name: cursor
+          in: query
+          required: false
+          schema:
+            type: string
+        - name: account_id
+          in: query
+          required: false
+          schema:
+            type: string
+            format: uuid
+        - name: category_id
+          in: query
+          required: false
+          schema:
+            type: string
+            format: uuid
+        - name: type
+          in: query
+          required: false
+          schema:
+            $ref: "#/components/schemas/TransactionType"
+        - name: from
+          in: query
+          required: false
+          schema:
+            type: string
+            format: date-time
+        - name: to
+          in: query
+          required: false
+          schema:
+            type: string
+            format: date-time
+        - name: q
+          in: query
+          required: false
+          schema:
+            type: string
+            maxLength: 100
+      responses:
+        "200":
+          description: Paginated list of transactions
+          headers:
+            X-Request-ID:
+              $ref: "#/components/headers/XRequestID"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TransactionListEnvelope"
+        "400":
+          $ref: "#/components/responses/ValidationError"
+        "401":
+          $ref: "#/components/responses/UnauthenticatedError"
+    post:
+      summary: Create an income or expense transaction
+      operationId: createTransaction
+      security:
+        - BearerAuth: []
+      tags:
+        - Transactions
+      parameters:
+        - $ref: "#/components/parameters/IdempotencyKey"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateTransactionRequest"
+      responses:
+        "200":
+          description: Idempotent replay of an already-recorded transaction
+          headers:
+            X-Request-ID:
+              $ref: "#/components/headers/XRequestID"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TransactionEnvelope"
+        "201":
+          description: Transaction created and account balance updated
+          headers:
+            X-Request-ID:
+              $ref: "#/components/headers/XRequestID"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TransactionEnvelope"
+        "400":
+          $ref: "#/components/responses/ValidationError"
+        "401":
+          $ref: "#/components/responses/UnauthenticatedError"
+        "404":
+          $ref: "#/components/responses/NotFoundError"
+        "409":
+          $ref: "#/components/responses/ConflictError"
+  /api/v1/transactions/{id}:
+    parameters:
+      - $ref: "#/components/parameters/ResourceID"
+    get:
+      summary: Read a single transaction by ID
+      operationId: getTransaction
+      security:
+        - BearerAuth: []
+      tags:
+        - Transactions
+      responses:
+        "200":
+          description: Transaction details
+          headers:
+            X-Request-ID:
+              $ref: "#/components/headers/XRequestID"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TransactionEnvelope"
+        "400":
+          $ref: "#/components/responses/ValidationError"
+        "401":
+          $ref: "#/components/responses/UnauthenticatedError"
+        "404":
+          $ref: "#/components/responses/NotFoundError"
+    patch:
+      summary: Update a transaction (or both legs of a transfer) and recompute balances
+      operationId: updateTransaction
+      security:
+        - BearerAuth: []
+      tags:
+        - Transactions
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateTransactionRequest"
+      responses:
+        "200":
+          description: Transaction updated
+          headers:
+            X-Request-ID:
+              $ref: "#/components/headers/XRequestID"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TransactionEnvelope"
+        "400":
+          $ref: "#/components/responses/ValidationError"
+        "401":
+          $ref: "#/components/responses/UnauthenticatedError"
+        "404":
+          $ref: "#/components/responses/NotFoundError"
+        "409":
+          $ref: "#/components/responses/ConflictError"
+    delete:
+      summary: Soft-delete a transaction (or both legs of a transfer) and reverse balances
+      operationId: deleteTransaction
+      security:
+        - BearerAuth: []
+      tags:
+        - Transactions
+      responses:
+        "200":
+          description: Transaction soft-deleted
+          headers:
+            X-Request-ID:
+              $ref: "#/components/headers/XRequestID"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/StatusEnvelope"
+              example:
+                data:
+                  status: deleted
+        "400":
+          $ref: "#/components/responses/ValidationError"
+        "401":
+          $ref: "#/components/responses/UnauthenticatedError"
+        "404":
+          $ref: "#/components/responses/NotFoundError"
+  /api/v1/transfers:
+    post:
+      summary: Transfer money atomically between two accounts
+      operationId: createTransfer
+      security:
+        - BearerAuth: []
+      tags:
+        - Transfers
+      parameters:
+        - $ref: "#/components/parameters/IdempotencyKey"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateTransferRequest"
+      responses:
+        "200":
+          description: Idempotent replay of an already-recorded transfer
+          headers:
+            X-Request-ID:
+              $ref: "#/components/headers/XRequestID"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TransferEnvelope"
+        "201":
+          description: Transfer created (both out and in legs)
+          headers:
+            X-Request-ID:
+              $ref: "#/components/headers/XRequestID"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TransferEnvelope"
+        "400":
+          $ref: "#/components/responses/ValidationError"
+        "401":
+          $ref: "#/components/responses/UnauthenticatedError"
+        "404":
+          $ref: "#/components/responses/NotFoundError"
+        "409":
+          $ref: "#/components/responses/ConflictError"
+  /api/v1/receipts/scan:
+    post:
+      summary: Upload a receipt or transfer proof image and return an extracted draft
+      operationId: scanReceipt
+      security:
+        - BearerAuth: []
+      tags:
+        - Receipts
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required:
+                - image
+              properties:
+                image:
+                  type: string
+                  format: binary
+                  description: Receipt image (image/jpeg, image/png, or image/webp)
+                ocr_text:
+                  type: string
+                  description: Optional on-device OCR text extracted by the mobile client
+      responses:
+        "200":
+          description: Extracted receipt draft (not recorded as a transaction until confirmed)
+          headers:
+            X-Request-ID:
+              $ref: "#/components/headers/XRequestID"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ReceiptEnvelope"
+        "400":
+          $ref: "#/components/responses/ValidationError"
+        "401":
+          $ref: "#/components/responses/UnauthenticatedError"
+        "413":
+          $ref: "#/components/responses/PayloadTooLargeError"
+        "422":
+          $ref: "#/components/responses/ReceiptUnprocessableError"
+        "429":
+          $ref: "#/components/responses/RateLimitedError"
+  /api/v1/receipts/{id}:
+    parameters:
+      - $ref: "#/components/parameters/ResourceID"
+    get:
+      summary: Read a previously scanned receipt draft by ID
+      operationId: getReceipt
+      security:
+        - BearerAuth: []
+      tags:
+        - Receipts
+      responses:
+        "200":
+          description: Scanned receipt record
+          headers:
+            X-Request-ID:
+              $ref: "#/components/headers/XRequestID"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ReceiptEnvelope"
+        "400":
+          $ref: "#/components/responses/ValidationError"
+        "401":
+          $ref: "#/components/responses/UnauthenticatedError"
+        "404":
+          $ref: "#/components/responses/NotFoundError"
+  /api/v1/receipts/{id}/image:
+    parameters:
+      - $ref: "#/components/parameters/ResourceID"
+    get:
+      summary: Download the sanitized stored image of a scanned receipt
+      operationId: getReceiptImage
+      security:
+        - BearerAuth: []
+      tags:
+        - Receipts
+      responses:
+        "200":
+          description: Sanitized receipt image bytes
+          headers:
+            X-Request-ID:
+              $ref: "#/components/headers/XRequestID"
+          content:
+            image/jpeg:
+              schema:
+                type: string
+                format: binary
+            image/png:
+              schema:
+                type: string
+                format: binary
+        "400":
+          $ref: "#/components/responses/ValidationError"
+        "401":
+          $ref: "#/components/responses/UnauthenticatedError"
+        "404":
+          $ref: "#/components/responses/NotFoundError"
+  /api/v1/reports/summary:
+    get:
+      summary: Get income, expense, net cashflow, and breakdowns per category and account
+      operationId: getReportSummary
+      security:
+        - BearerAuth: []
+      tags:
+        - Reports
+      parameters:
+        - name: from
+          in: query
+          required: false
+          description: Inclusive start timestamp in RFC 3339 format. Defaults to start of current WIB month when both from and to are omitted.
+          schema:
+            type: string
+            format: date-time
+        - name: to
+          in: query
+          required: false
+          description: Inclusive end timestamp in RFC 3339 format. Defaults to end of current WIB month when both from and to are omitted.
+          schema:
+            type: string
+            format: date-time
+        - name: currency
+          in: query
+          required: false
+          description: 3-letter uppercase ISO currency code to aggregate (defaults to IDR).
+          schema:
+            type: string
+            minLength: 3
+            maxLength: 3
+            default: IDR
+      responses:
+        "200":
+          description: Financial summary excluding transfer legs and soft-deleted transactions
+          headers:
+            X-Request-ID:
+              $ref: "#/components/headers/XRequestID"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ReportSummaryEnvelope"
+        "400":
+          $ref: "#/components/responses/ValidationError"
+        "401":
+          $ref: "#/components/responses/UnauthenticatedError"
+components:
+  securitySchemes:
+    BearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+  parameters:
+    ResourceID:
+      name: id
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    IdempotencyKey:
+      name: Idempotency-Key
+      in: header
+      required: false
+      description: Optional client-generated key to guarantee idempotent money creation.
+      schema:
+        type: string
+        maxLength: 128
+  headers:
+    XRequestID:
+      description: Unique request correlation identifier.
+      schema:
+        type: string
+  responses:
+    ValidationError:
+      description: Request validation failed
+      headers:
+        X-Request-ID:
+          $ref: "#/components/headers/XRequestID"
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ErrorEnvelope"
+    UnauthenticatedError:
+      description: Authentication failed or token invalid/expired
+      headers:
+        X-Request-ID:
+          $ref: "#/components/headers/XRequestID"
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ErrorEnvelope"
+    ForbiddenError:
+      description: Operation forbidden (for example modifying a read-only system category)
+      headers:
+        X-Request-ID:
+          $ref: "#/components/headers/XRequestID"
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ErrorEnvelope"
+    NotFoundError:
+      description: Resource not found
+      headers:
+        X-Request-ID:
+          $ref: "#/components/headers/XRequestID"
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ErrorEnvelope"
+    ConflictError:
+      description: Resource conflict or duplicate
+      headers:
+        X-Request-ID:
+          $ref: "#/components/headers/XRequestID"
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ErrorEnvelope"
+    RateLimitedError:
+      description: Too many requests
+      headers:
+        X-Request-ID:
+          $ref: "#/components/headers/XRequestID"
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ErrorEnvelope"
+    PayloadTooLargeError:
+      description: Uploaded payload exceeds maximum allowed size
+      headers:
+        X-Request-ID:
+          $ref: "#/components/headers/XRequestID"
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ErrorEnvelope"
+    ReceiptUnprocessableError:
+      description: Uploaded image could not be parsed as a readable receipt
+      headers:
+        X-Request-ID:
+          $ref: "#/components/headers/XRequestID"
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ErrorEnvelope"
+  schemas:
+    MoneyAmount:
+      type: string
+      description: Fixed-point decimal amount formatted as a string (never a JSON number).
+      pattern: '^-?[0-9]{1,16}(\.[0-9]{1,2})?$'
+      example: "150000.00"
+    AccountType:
+      type: string
+      enum:
+        - bank
+        - ewallet
+        - cash
+    CategoryType:
+      type: string
+      enum:
+        - income
+        - expense
+    DirectTransactionType:
+      type: string
+      enum:
+        - income
+        - expense
+    TransactionType:
+      type: string
+      enum:
+        - income
+        - expense
+        - transfer_in
+        - transfer_out
+    TransactionSource:
+      type: string
+      enum:
+        - manual
+        - share
+        - camera
+    CreateTransactionRequest:
+      type: object
+      required:
+        - account_id
+        - type
+        - amount
+        - occurred_at
+      properties:
+        account_id:
+          type: string
+          format: uuid
+        category_id:
+          type: string
+          format: uuid
+          nullable: true
+        receipt_id:
+          type: string
+          format: uuid
+          nullable: true
+        type:
+          $ref: "#/components/schemas/DirectTransactionType"
+        amount:
+          $ref: "#/components/schemas/MoneyAmount"
+        occurred_at:
+          type: string
+          format: date-time
+        merchant:
+          type: string
+          nullable: true
+          maxLength: 200
+        note:
+          type: string
+          nullable: true
+          maxLength: 1000
+        source:
+          $ref: "#/components/schemas/TransactionSource"
+    UpdateTransactionRequest:
+      type: object
+      properties:
+        account_id:
+          type: string
+          format: uuid
+        category_id:
+          type: string
+          format: uuid
+          nullable: true
+        type:
+          $ref: "#/components/schemas/DirectTransactionType"
+        amount:
+          $ref: "#/components/schemas/MoneyAmount"
+        occurred_at:
+          type: string
+          format: date-time
+        merchant:
+          type: string
+          nullable: true
+          maxLength: 200
+        note:
+          type: string
+          nullable: true
+          maxLength: 1000
+    CreateTransferRequest:
+      type: object
+      required:
+        - from_account_id
+        - to_account_id
+        - amount
+        - occurred_at
+      properties:
+        from_account_id:
+          type: string
+          format: uuid
+        to_account_id:
+          type: string
+          format: uuid
+        amount:
+          $ref: "#/components/schemas/MoneyAmount"
+        fee:
+          $ref: "#/components/schemas/MoneyAmount"
+          nullable: true
+        fee_category_id:
+          type: string
+          format: uuid
+          nullable: true
+        occurred_at:
+          type: string
+          format: date-time
+        note:
+          type: string
+          nullable: true
+          maxLength: 1000
+    AdjustBalanceRequest:
+      type: object
+      required:
+        - actual_balance
+      properties:
+        actual_balance:
+          $ref: "#/components/schemas/MoneyAmount"
+        category_id:
+          type: string
+          format: uuid
+          nullable: true
+        occurred_at:
+          type: string
+          format: date-time
+          nullable: true
+        note:
+          type: string
+          nullable: true
+          maxLength: 1000
+    TransactionResponse:
+      type: object
+      required:
+        - id
+        - account_id
+        - category_id
+        - type
+        - amount
+        - occurred_at
+        - merchant
+        - note
+        - source
+        - receipt_id
+        - transfer_id
+        - created_at
+        - updated_at
+      properties:
+        id:
+          type: string
+          format: uuid
+        account_id:
+          type: string
+          format: uuid
+        category_id:
+          type: string
+          format: uuid
+          nullable: true
+        type:
+          $ref: "#/components/schemas/TransactionType"
+        amount:
+          $ref: "#/components/schemas/MoneyAmount"
+        occurred_at:
+          type: string
+          format: date-time
+        merchant:
+          type: string
+          nullable: true
+        note:
+          type: string
+          nullable: true
+        source:
+          $ref: "#/components/schemas/TransactionSource"
+        receipt_id:
+          type: string
+          format: uuid
+          nullable: true
+        transfer_id:
+          type: string
+          format: uuid
+          nullable: true
+        created_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
+    TransferResponse:
+      type: object
+      required:
+        - transfer_id
+        - out_leg
+        - in_leg
+      properties:
+        transfer_id:
+          type: string
+          format: uuid
+        out_leg:
+          $ref: "#/components/schemas/TransactionResponse"
+        in_leg:
+          $ref: "#/components/schemas/TransactionResponse"
+        fee_leg:
+          $ref: "#/components/schemas/TransactionResponse"
+          nullable: true
+    CursorMeta:
+      type: object
+      required:
+        - next_cursor
+      properties:
+        next_cursor:
+          type: string
+          nullable: true
+    TransactionEnvelope:
+      type: object
+      required:
+        - data
+      properties:
+        data:
+          $ref: "#/components/schemas/TransactionResponse"
+    TransactionListEnvelope:
+      type: object
+      required:
+        - data
+        - meta
+      properties:
+        data:
+          type: array
+          items:
+            $ref: "#/components/schemas/TransactionResponse"
+        meta:
+          $ref: "#/components/schemas/CursorMeta"
+    TransferEnvelope:
+      type: object
+      required:
+        - data
+      properties:
+        data:
+          $ref: "#/components/schemas/TransferResponse"
+    ReceiptProvider:
+      type: string
+      enum:
+        - bca
+        - mandiri
+        - bri
+        - gopay
+        - ovo
+        - dana
+        - shopeepay
+        - jago
+        - seabank
+        - qris
+        - merchant
+        - unknown
+    ReceiptStatus:
+      type: string
+      enum:
+        - processing
+        - processed
+        - failed
+        - confirmed
+        - expired
+    StringFieldConfidence:
+      type: object
+      required:
+        - value
+        - confidence
+      properties:
+        value:
+          type: string
+          nullable: true
+        confidence:
+          type: number
+          format: double
+          minimum: 0
+          maximum: 1
+    DateTimeFieldConfidence:
+      type: object
+      required:
+        - value
+        - confidence
+      properties:
+        value:
+          type: string
+          format: date-time
+          nullable: true
+        confidence:
+          type: number
+          format: double
+          minimum: 0
+          maximum: 1
+    UUIDFieldConfidence:
+      type: object
+      required:
+        - value
+        - confidence
+      properties:
+        value:
+          type: string
+          format: uuid
+          nullable: true
+        confidence:
+          type: number
+          format: double
+          minimum: 0
+          maximum: 1
+    ReceiptDraftResponse:
+      type: object
+      required:
+        - provider
+        - amount
+        - occurred_at
+        - merchant
+        - suggested_category
+        - warnings
+      properties:
+        provider:
+          $ref: "#/components/schemas/ReceiptProvider"
+        amount:
+          $ref: "#/components/schemas/StringFieldConfidence"
+        occurred_at:
+          $ref: "#/components/schemas/DateTimeFieldConfidence"
+        merchant:
+          $ref: "#/components/schemas/StringFieldConfidence"
+        suggested_category:
+          $ref: "#/components/schemas/UUIDFieldConfidence"
+        warnings:
+          type: array
+          items:
+            type: string
+    ReceiptResponse:
+      type: object
+      required:
+        - receipt_id
+        - status
+        - draft
+        - warnings
+        - created_at
+        - expires_at
+      properties:
+        receipt_id:
+          type: string
+          format: uuid
+        status:
+          $ref: "#/components/schemas/ReceiptStatus"
+        draft:
+          $ref: "#/components/schemas/ReceiptDraftResponse"
+          nullable: true
+        warnings:
+          type: array
+          items:
+            type: string
+        created_at:
+          type: string
+          format: date-time
+        expires_at:
+          type: string
+          format: date-time
+          nullable: true
+    ReceiptEnvelope:
+      type: object
+      required:
+        - data
+      properties:
+        data:
+          $ref: "#/components/schemas/ReceiptResponse"
+    ReportPeriodResponse:
+      type: object
+      required:
+        - from
+        - to
+      properties:
+        from:
+          type: string
+          format: date-time
+          nullable: true
+        to:
+          type: string
+          format: date-time
+          nullable: true
+    CategorySummaryResponse:
+      type: object
+      required:
+        - category_id
+        - category_name
+        - icon
+        - color
+        - type
+        - total
+        - transaction_count
+      properties:
+        category_id:
+          type: string
+          format: uuid
+          nullable: true
+        category_name:
+          type: string
+          nullable: true
+        icon:
+          type: string
+          nullable: true
+        color:
+          type: string
+          nullable: true
+        type:
+          $ref: "#/components/schemas/DirectTransactionType"
+        total:
+          $ref: "#/components/schemas/MoneyAmount"
+        transaction_count:
+          type: integer
+          format: int64
+    AccountSummaryResponse:
+      type: object
+      required:
+        - account_id
+        - account_name
+        - account_type
+        - currency
+        - balance
+        - is_archived
+        - total_income
+        - total_expense
+        - net
+        - transaction_count
+      properties:
+        account_id:
+          type: string
+          format: uuid
+        account_name:
+          type: string
+        account_type:
+          $ref: "#/components/schemas/AccountType"
+        currency:
+          type: string
+          example: IDR
+        balance:
+          $ref: "#/components/schemas/MoneyAmount"
+        is_archived:
+          type: boolean
+        total_income:
+          $ref: "#/components/schemas/MoneyAmount"
+        total_expense:
+          $ref: "#/components/schemas/MoneyAmount"
+        net:
+          $ref: "#/components/schemas/MoneyAmount"
+        transaction_count:
+          type: integer
+          format: int64
+    ReportSummaryResponse:
+      type: object
+      required:
+        - period
+        - currency
+        - total_income
+        - total_expense
+        - net
+        - transaction_count
+        - by_category
+        - by_account
+      properties:
+        period:
+          $ref: "#/components/schemas/ReportPeriodResponse"
+        currency:
+          type: string
+          example: IDR
+        total_income:
+          $ref: "#/components/schemas/MoneyAmount"
+        total_expense:
+          $ref: "#/components/schemas/MoneyAmount"
+        net:
+          $ref: "#/components/schemas/MoneyAmount"
+        transaction_count:
+          type: integer
+          format: int64
+        by_category:
+          type: array
+          items:
+            $ref: "#/components/schemas/CategorySummaryResponse"
+        by_account:
+          type: array
+          items:
+            $ref: "#/components/schemas/AccountSummaryResponse"
+    ReportSummaryEnvelope:
+      type: object
+      required:
+        - data
+      properties:
+        data:
+          $ref: "#/components/schemas/ReportSummaryResponse"
+    CreateAccountRequest:
+      type: object
+      required:
+        - name
+        - type
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 100
+        type:
+          $ref: "#/components/schemas/AccountType"
+        currency:
+          type: string
+          minLength: 3
+          maxLength: 3
+          default: IDR
+        opening_balance:
+          $ref: "#/components/schemas/MoneyAmount"
+    UpdateAccountRequest:
+      type: object
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 100
+        type:
+          $ref: "#/components/schemas/AccountType"
+        is_archived:
+          type: boolean
+    AccountResponse:
+      type: object
+      required:
+        - id
+        - name
+        - type
+        - currency
+        - opening_balance
+        - balance
+        - is_archived
+        - created_at
+        - updated_at
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        type:
+          $ref: "#/components/schemas/AccountType"
+        currency:
+          type: string
+          example: IDR
+        opening_balance:
+          $ref: "#/components/schemas/MoneyAmount"
+        balance:
+          $ref: "#/components/schemas/MoneyAmount"
+        is_archived:
+          type: boolean
+        created_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
+    AccountEnvelope:
+      type: object
+      required:
+        - data
+      properties:
+        data:
+          $ref: "#/components/schemas/AccountResponse"
+    AccountListEnvelope:
+      type: object
+      required:
+        - data
+      properties:
+        data:
+          type: array
+          items:
+            $ref: "#/components/schemas/AccountResponse"
+    CreateCategoryRequest:
+      type: object
+      required:
+        - name
+        - type
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 60
+        type:
+          $ref: "#/components/schemas/CategoryType"
+        icon:
+          type: string
+          nullable: true
+          maxLength: 50
+        color:
+          type: string
+          nullable: true
+          pattern: '^#[0-9A-Fa-f]{6}$'
+          example: "#EF4444"
+    UpdateCategoryRequest:
+      type: object
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 60
+        icon:
+          type: string
+          nullable: true
+          maxLength: 50
+        color:
+          type: string
+          nullable: true
+          pattern: '^#[0-9A-Fa-f]{6}$'
+    CategoryResponse:
+      type: object
+      required:
+        - id
+        - name
+        - type
+        - icon
+        - color
+        - is_system
+        - created_at
+        - updated_at
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        type:
+          $ref: "#/components/schemas/CategoryType"
+        icon:
+          type: string
+          nullable: true
+        color:
+          type: string
+          nullable: true
+        is_system:
+          type: boolean
+        created_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
+    CategoryEnvelope:
+      type: object
+      required:
+        - data
+      properties:
+        data:
+          $ref: "#/components/schemas/CategoryResponse"
+    CategoryListEnvelope:
+      type: object
+      required:
+        - data
+      properties:
+        data:
+          type: array
+          items:
+            $ref: "#/components/schemas/CategoryResponse"
+    RegisterRequest:
+      type: object
+      required:
+        - email
+        - password
+        - name
+      properties:
+        email:
+          type: string
+          format: email
+          maxLength: 254
+        password:
+          type: string
+          format: password
+          minLength: 8
+          maxLength: 128
+        name:
+          type: string
+          minLength: 1
+          maxLength: 100
+    LoginRequest:
+      type: object
+      required:
+        - email
+        - password
+      properties:
+        email:
+          type: string
+          format: email
+          maxLength: 254
+        password:
+          type: string
+          format: password
+          maxLength: 128
+    RefreshRequest:
+      type: object
+      required:
+        - refresh_token
+      properties:
+        refresh_token:
+          type: string
+    LogoutRequest:
+      type: object
+      properties:
+        refresh_token:
+          type: string
+    UpdateProfileRequest:
+      type: object
+      required:
+        - name
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 100
+    ChangePasswordRequest:
+      type: object
+      required:
+        - current_password
+        - new_password
+      properties:
+        current_password:
+          type: string
+          format: password
+          maxLength: 128
+        new_password:
+          type: string
+          format: password
+          minLength: 8
+          maxLength: 128
+    UserResponse:
+      type: object
+      required:
+        - id
+        - email
+        - name
+        - created_at
+      properties:
+        id:
+          type: string
+          format: uuid
+        email:
+          type: string
+          format: email
+        name:
+          type: string
+        created_at:
+          type: string
+          format: date-time
+    TokenPairResponse:
+      type: object
+      required:
+        - access_token
+        - refresh_token
+        - expires_in
+      properties:
+        access_token:
+          type: string
+        refresh_token:
+          type: string
+        expires_in:
+          type: integer
+          format: int64
+          example: 900
+    AuthResponse:
+      type: object
+      required:
+        - user
+        - access_token
+        - refresh_token
+        - expires_in
+      properties:
+        user:
+          $ref: "#/components/schemas/UserResponse"
+        access_token:
+          type: string
+        refresh_token:
+          type: string
+        expires_in:
+          type: integer
+          format: int64
+          example: 900
+    UserEnvelope:
+      type: object
+      required:
+        - data
+      properties:
+        data:
+          $ref: "#/components/schemas/UserResponse"
+    TokenPairEnvelope:
+      type: object
+      required:
+        - data
+      properties:
+        data:
+          $ref: "#/components/schemas/TokenPairResponse"
+    AuthEnvelope:
+      type: object
+      required:
+        - data
+      properties:
+        data:
+          $ref: "#/components/schemas/AuthResponse"
+    StatusPayload:
+      type: object
+      required:
+        - status
+      properties:
+        status:
+          type: string
+          example: ok
+    StatusEnvelope:
+      type: object
+      required:
+        - data
+      properties:
+        data:
+          $ref: "#/components/schemas/StatusPayload"
+    ErrorCode:
+      type: string
+      enum:
+        - VALIDATION_ERROR
+        - UNAUTHENTICATED
+        - FORBIDDEN
+        - NOT_FOUND
+        - CONFLICT
+        - RECEIPT_UNPROCESSABLE
+        - PAYLOAD_TOO_LARGE
+        - RATE_LIMITED
+        - INTERNAL
+    ErrorDetail:
+      type: object
+      required:
+        - field
+        - issue
+      properties:
+        field:
+          type: string
+        issue:
+          type: string
+    ErrorBody:
+      type: object
+      required:
+        - code
+        - message
+      properties:
+        code:
+          $ref: "#/components/schemas/ErrorCode"
+        message:
+          type: string
+        details:
+          type: array
+          items:
+            $ref: "#/components/schemas/ErrorDetail"
+    ErrorEnvelope:
+      type: object
+      required:
+        - error
+      properties:
+        error:
+          $ref: "#/components/schemas/ErrorBody"
