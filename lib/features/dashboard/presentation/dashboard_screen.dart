@@ -15,7 +15,6 @@ import '../../transactions/application/transactions_notifier.dart';
 import '../../transactions/data/transaction_models.dart';
 import '../../transactions/presentation/transaction_list_tile.dart';
 import '../../../core/presentation/components/neo_card.dart';
-import '../../../core/theme/app_colors.dart';
 import '../../../core/presentation/components/neo_button.dart';
 
 class DashboardScreen extends ConsumerWidget {

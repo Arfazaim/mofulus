@@ -7,6 +7,7 @@ import '../../../core/network/api_exception.dart';
 import '../application/image_compressor.dart';
 import '../application/ocr_service.dart';
 import '../application/pending_share_notifier.dart';
+import '../data/receipt_models.dart';
 import '../data/receipt_repository.dart';
 import 'draft_confirm_screen.dart';
 
@@ -63,7 +64,7 @@ class _ScanProcessingScreenState extends ConsumerState<ScanProcessingScreen> {
       setState(() => _stage = 'Menganalisis bukti transaksi...');
       final repo = ref.read(receiptRepositoryProvider);
 
-      late final receipt;
+      late final ReceiptModel receipt;
       try {
         receipt = await repo.scanReceipt(
           imageBytes: compressed.bytes,

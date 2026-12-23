@@ -39,7 +39,7 @@ class ImageCompressor {
             mimeType: 'image/jpeg',
           );
         }
-        return compressBytesMore(firstPass);
+        return await compressBytesMore(firstPass);
       }
     } catch (_) {
       // Fallback to raw bytes if platform compressor is unavailable.
